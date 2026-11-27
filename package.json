@@ -17,6 +17,9 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "node --env-file-if-exists=.env --import tsx src/main.ts",
     "replay": "node --import tsx examples/replay.ts",
+    "sandbox:install": "npm --prefix tools/sandbox ci",
+    "sandbox": "npm --prefix tools/sandbox start --",
+    "sandbox:test": "npm --prefix tools/sandbox test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

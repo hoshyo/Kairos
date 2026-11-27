@@ -23,21 +23,36 @@ npm run build
 npm start
 ```
 
-配置中的模型名称只是示例，请选择账户可用、同时支持工具调用与结构化输出的模型。`.env` 中填写自己的密钥；凭证不会进入提示词。配置文件中的 `apiKeyEnv`、`tokenEnv` 是环境变量名称。如果网关或回调无需鉴权，删除相应 `tokenEnv` 配置即可。也可用 `npm start -- /absolute/path/to/config.json` 指定配置文件。
+配置中的模型名称只是示例，请选择账户可用、同时支持工具调用与结构化输出的模型。`.env` 中填写 `apiKeyEnv` 指定的模型密钥；凭证不会进入提示词。也可用 `npm start -- /absolute/path/to/config.json` 指定配置文件。
 
-需要连接的三个服务：
+启动前配置以下三部分：
 
-1. **Koishi 的 Satori 服务端**：安装平台适配器和 `server-satori`，设置 `satori.baseURL`，例如 `http://127.0.0.1:5500/v1`。配置必须允许接收普通群消息。`channels` 是频道 ID 白名单；省略时接收该网关所有可见频道的消息。
-2. **观察和摘要模型**：分别配置 `observer` 与 `summarizer`。支持 `openai`、`anthropic` 和 `openai-compatible`；兼容服务必须提供 `baseURL`。供应商统一接口不保证每个模型都支持所需能力。
+1. **Koishi 的 Satori 服务端**：独立启动 Koishi，安装平台适配器和官方 `server-satori`，再把 `satori.baseURL` 指向它的 API 地址，例如 `http://127.0.0.1:5140/satori/v1`。Kairos 只作为客户端连接，不负责启动或关闭正式 Koishi。`satori.channels` 是频道 ID 白名单，省略时接收所有可见频道的消息。适配器需具备接收普通群消息的权限。
+2. **观察和摘要模型**：分别配置 `observer` 与 `summarizer`。支持 `openai`、`anthropic` 和 `openai-compatible`；兼容服务必须提供 `baseURL`。可选 `reasoningEffort` 设置推理强度，省略时使用供应商默认值。示例均使用 OpenAI Responses 接口：观察为 `gpt-6-luna`、`low`，摘要为 `gpt-6-sol`、`medium`。GPT-6 Luna 在开启推理时需要 Responses 接口才能使用工具。供应商统一接口不保证每个模型都支持所需能力。
 3. **回调接收方**：提供 HTTP POST 接口，将通知可靠保存后返回 2xx。接收方还需有独立的群消息来源；Kairos 不提供主 Agent 的消息缓存。
 
-在受限网络环境中，上述实际服务域名也需要可访问。当前自动化验证使用本地模拟网关与模型，未连接真实 QQ、飞书账号或付费模型服务。
+在受限网络环境中，上述实际服务域名也需要可访问。自动化测试使用可控的测试接口响应；真实模型的判断质量需要接入自己的模型账户验证。
+
+Satori 令牌固定从 `SATORI_TOKEN` 环境变量读取；未设置或为空时，使用固定的本机联调默认值 `kairos-local-token`。独立 Koishi 的 `server-satori.token` 和主 Agent 使用相同的值；`.env.example` 已写好默认值，重启不会自动更换令牌。修改令牌时同步更新三个进程的配置。
+
+同机的独立主 Agent 可连接相同的 `satori.baseURL`：HTTP 请求携带 `Authorization: Bearer <token>`，WebSocket 连接在 Identify 消息中携带 token。回调默认不使用令牌，只有接收方要求时才配置可选的 `callback.tokenEnv`。
 
 ## 用 Koishi 沙盒模拟群聊
 
 Koishi 官方的 [Sandbox](https://koishi.chat/zh-CN/manual/usage/adapter#在沙盒中模拟对话) 提供网页聊天界面。在控制台启用 `sandbox` 后，可以添加多个虚拟用户，切换到「群聊模式」，轮流扮演不同成员发送消息，无需真实平台账号。
 
-用于 Kairos 联调时，还需启用 [server-satori](https://koishi.chat/zh-CN/plugins/develop/server-satori)，将 `satori.baseURL` 指向该实例实际提供的 Satori API 地址；若配置了 `channels` 白名单，要改为沙盒频道 ID。模型服务和回调接收方仍需另外配置。沙盒模拟聊天平台，模型的实际判断效果需要真实模型验证；当前自动化测试使用的是项目内的模拟网关，尚未实测 Koishi Sandbox 联调。
+Sandbox 只替代聊天平台。先按上面的步骤准备 `kairos.config.json` 和 `.env`，填入真实的观察模型、摘要模型和回调接收方，再启动：
+
+```bash
+npm run sandbox:install  # 首次安装 Koishi 沙盒依赖
+npm run sandbox          # 启动 Koishi Sandbox、Satori 和正式 Kairos 主程序
+```
+
+入口原样读取正式配置，不替换模型、提示词、摘要、数据库、频道白名单或回调。Sandbox 读取相同的 Satori 环境变量或默认值，同时交给本地 Koishi 和 Kairos。Koishi 的监听端口和 Satori 路径来自 `satori.baseURL`，示例为 `http://127.0.0.1:5140/satori/v1`，对应网页 `http://127.0.0.1:5140/sandbox`。已有其他配置时可用 `npm run sandbox -- path/to/config.json` 指定。
+
+你可以自由发送群聊消息，普通消息交给配置的模型判断。这里没有 `[wake]` 开关、模拟模型或自动回执；缺少配置或密钥会报错。Kairos 只通知接收方，实际聊天回复由接收方通过 Satori 发送。操作步骤、云端访问方式和沙盒兼容处理见 [沙盒联调说明](tools/sandbox/README.md)。
+
+Sandbox 加载官方沙盒适配器；沙盒群聊频道 ID 为 `#`，需要时调整白名单。切换回真实平台时，独立启动已有 Koishi，配置对应的 Satori 地址和令牌，再运行 `npm start`。模型服务和回调接收方仍需另外配置，模型判断效果需要真实模型验证。
 
 ## 项目提交身份
 
@@ -69,7 +84,8 @@ Koishi 官方的 [Sandbox](https://koishi.chat/zh-CN/manual/usage/adapter#在沙
 
 | 路径                       | 主要职责                                               |
 | -------------------------- | ------------------------------------------------------ |
-| `src/main.ts`              | 加载配置、提示词和模型，组装服务，处理关闭             |
+| `src/main.ts`              | 正式命令入口，加载配置并处理退出信号                   |
+| `src/service.ts`           | 正式命令与 Sandbox 共用的服务组装、启动和关闭          |
 | `src/engine.ts`            | 接收消息，协调普通观察与独立通知流程                   |
 | `src/satori/normalize.ts`  | 平台事件转为统一消息，解析真实提及、引用、附件         |
 | `src/satori/client.ts`     | WebSocket 鉴权、心跳、串行保存、恢复序号与重连         |

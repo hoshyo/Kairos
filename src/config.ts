@@ -15,6 +15,9 @@ const provider = z.object({
   model: z.string().min(1),
   apiKeyEnv: z.string().min(1),
   baseURL: httpURL.optional(),
+  reasoningEffort: z
+    .enum(["provider-default", "none", "minimal", "low", "medium", "high", "xhigh", "max"])
+    .optional(),
 });
 export const tuningSchema = z
   .object({
@@ -62,7 +65,6 @@ export const configSchema = z.object({
   satori: z.object({
     source: z.string().min(1),
     baseURL: httpURL,
-    tokenEnv: z.string().optional(),
     channels: z.array(z.string()).min(1).optional(),
     reconnectMs: positive.default(1000),
     heartbeatMs: positive.default(10_000),
@@ -84,6 +86,10 @@ export function secret(name: string | undefined): string | undefined {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable: ${name}`);
   return value;
+}
+export function resolveSatoriToken(): string {
+  // 固定默认值供本机联调；独立 Koishi 和主 Agent 使用同一个值，重启不轮换。
+  return process.env.SATORI_TOKEN || "kairos-local-token";
 }
 export function retryDelay(attempts: number, tuning: Tuning): number {
   return Math.min(tuning.retryMaxMs, tuning.retryMs * 2 ** Math.min(attempts, 10));

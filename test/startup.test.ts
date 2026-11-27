@@ -16,6 +16,7 @@ test(
     const directory = await mkdtemp(join(tmpdir(), "kairos-startup-"));
     let modelRequest: Record<string, unknown> | undefined;
     let notification: Record<string, unknown> | undefined;
+    let satoriToken: string | undefined;
     const server = createServer(async (request, response) => {
       let body = "";
       for await (const chunk of request) body += String(chunk);
@@ -49,9 +50,10 @@ test(
     const sockets = new WebSocketServer({ server, path: "/satori/v1/events" });
     sockets.on("connection", (socket) => {
       socket.on("message", (raw) => {
-        const frame = JSON.parse(String(raw)) as { op: number };
+        const frame = JSON.parse(String(raw)) as { op: number; body?: { token?: string } };
         if (frame.op === 1) socket.send(JSON.stringify({ op: 2, body: {} }));
         if (frame.op !== 3) return;
+        satoriToken = frame.body?.token;
         socket.send(JSON.stringify({ op: 4, body: { logins: [] } }));
         socket.send(
           JSON.stringify({
@@ -83,12 +85,19 @@ test(
         observer: provider,
         summarizer: provider,
         callback: { url: `${base}/wake` },
-        satori: { source: "startup-test", baseURL: `${base}/satori/v1` },
+        satori: {
+          source: "startup-test",
+          baseURL: `${base}/satori/v1`,
+        },
       }),
     );
     const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts", path], {
       cwd: appDirectory,
-      env: { ...process.env, KAIROS_TEST_MODEL_KEY: "local-test-key" },
+      env: {
+        ...process.env,
+        KAIROS_TEST_MODEL_KEY: "local-test-key",
+        SATORI_TOKEN: "external-gateway-key",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let output = "";
@@ -115,11 +124,13 @@ test(
     const deadline = Date.now() + 10_000;
     while (!notification && Date.now() < deadline && child.exitCode === null) await delay(10);
     assert.ok(notification, output);
+    assert.equal(satoriToken, "external-gateway-key");
     assert.equal(notification.observation_window_end_message_id, "message-1");
     assert.equal(notification.conversation_id, "startup-test/qq/bot/group");
     assert.equal((modelRequest?.response_format as { type?: string })?.type, "json_schema");
     assert.ok(Array.isArray(modelRequest?.tools));
     assert.ok(!output.includes("local-test-key"));
+    assert.ok(!output.includes("external-gateway-key"));
     child.kill("SIGTERM");
     assert.equal(await exited, 0, output);
   },
