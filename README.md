@@ -33,6 +33,20 @@ npm start
 
 在受限网络环境中，上述实际服务域名也需要可访问。当前自动化验证使用本地模拟网关与模型，未连接真实 QQ、飞书账号或付费模型服务。
 
+## 用 Koishi 沙盒模拟群聊
+
+Koishi 官方的 [Sandbox](https://koishi.chat/zh-CN/manual/usage/adapter#在沙盒中模拟对话) 提供网页聊天界面。在控制台启用 `sandbox` 后，可以添加多个虚拟用户，切换到「群聊模式」，轮流扮演不同成员发送消息，无需真实平台账号。
+
+用于 Kairos 联调时，还需启用 [server-satori](https://koishi.chat/zh-CN/plugins/develop/server-satori)，将 `satori.baseURL` 指向该实例实际提供的 Satori API 地址；若配置了 `channels` 白名单，要改为沙盒频道 ID。模型服务和回调接收方仍需另外配置。沙盒模拟聊天平台，模型的实际判断效果需要真实模型验证；当前自动化测试使用的是项目内的模拟网关，尚未实测 Koishi Sandbox 联调。
+
+## 项目提交身份
+
+项目约定作者和提交者均使用 `UR <58138234+hoshyo@users.noreply.github.com>`。`npm ci` / `npm install` 会通过 `prepare` 自动安装 `.githooks/`，将身份写入仓库本地配置；更换环境后也可以执行 `npm run hooks:install` 恢复。该操作不会改动全局 Git 配置或已有提交。
+
+`pre-commit` 会检查实际作者、提交者并修复本地配置；`prepare-commit-msg` 同样检查，覆盖跳过 `pre-commit` 的提交路径。Git 在 hook 前已读取本次身份，因此遇到错误身份会中止这次提交，修复后重新提交即可。环境变量、`git -c`、`--author` 等显式覆盖需要移除；`--amend` 若沿用了错误的旧作者，需要显式加 `--reset-author`。
+
+这些 hooks 需要 Git 正常加载；如果禁用安装脚本或覆盖 `core.hooksPath`，先重新安装项目 hooks。已有其他 `core.hooksPath` 时安装器会提示整合，不直接覆盖。GitHub 推送认证仍由 Git 凭证配置决定。
+
 ## 回调契约
 
 ```json
