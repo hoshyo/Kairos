@@ -1,0 +1,5 @@
+package-lock.json
+node_modules
+dist
+data
+docs/design-v2.8.md

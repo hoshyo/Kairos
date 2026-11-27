@@ -1,0 +1,38 @@
+{
+  "name": "kairos-observer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A lightweight, persistent group-chat observer with Satori ingress and wake/skip notifications.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "check": "npm run typecheck && npm test && npm run build",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "dev": "node --env-file-if-exists=.env --import tsx src/main.ts",
+    "replay": "node --import tsx examples/replay.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.110",
+    "@ai-sdk/openai": "4.0.125",
+    "@ai-sdk/openai-compatible": "3.0.96",
+    "@satorijs/element": "3.2.0",
+    "ai": "7.0.183",
+    "js-tiktoken": "1.0.21",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.0",
+    "prettier": "^3.8.1",
+    "tsx": "^4.21.0",
+    "typescript": "7.0.2",
+    "ws": "^8.19.0"
+  }
+}

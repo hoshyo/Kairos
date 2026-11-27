@@ -1,0 +1,15 @@
+{
+  "database": "data/kairos.sqlite",
+  "tokenizer": "o200k_base",
+  "botName": "机器人",
+  "participation": "只识别面向机器人及对机器人发言的续话，不主动加入群友讨论。",
+  "observer": { "provider": "openai", "model": "gpt-4.1-mini", "apiKeyEnv": "OPENAI_API_KEY" },
+  "summarizer": { "provider": "openai", "model": "gpt-4.1-mini", "apiKeyEnv": "OPENAI_API_KEY" },
+  "callback": { "url": "http://127.0.0.1:3000/kairos/wake", "tokenEnv": "KAIROS_CALLBACK_TOKEN" },
+  "satori": {
+    "source": "my-koishi",
+    "baseURL": "http://127.0.0.1:5500/v1",
+    "tokenEnv": "SATORI_TOKEN",
+    "channels": ["replace-with-your-channel-id"]
+  }
+}
