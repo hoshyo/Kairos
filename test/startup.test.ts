@@ -107,8 +107,8 @@ test(
     child.stderr.on("data", (chunk) => {
       output += String(chunk);
     });
-    const exited = new Promise<number | null>((resolve) =>
-      child.once("exit", (code) => resolve(code)),
+    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
+      child.once("close", (code, signal) => resolve({ code, signal })),
     );
     t.after(async () => {
       child.kill("SIGTERM");
@@ -132,6 +132,12 @@ test(
     assert.ok(!output.includes("local-test-key"));
     assert.ok(!output.includes("external-gateway-key"));
     child.kill("SIGTERM");
-    assert.equal(await exited, 0, output);
+    // Windows 的 child.kill 会强制终止进程，不会执行进程内的 SIGTERM 处理器。
+    assert.deepEqual(
+      await exited,
+      process.platform === "win32" ? { code: null, signal: "SIGTERM" } : { code: 0, signal: null },
+      output,
+    );
+    if (process.platform !== "win32") assert.match(output, /"event":"service.stopped"/);
   },
 );

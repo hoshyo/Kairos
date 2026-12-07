@@ -211,7 +211,12 @@ test("wake and outbox commit atomically, with no completed result after failed n
 
 test("notification failures and restart reuse exactly the same three fields without model calls", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "kairos-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let close: (() => Promise<void>) | undefined;
+  t.after(async () => {
+    // Windows 不允许删除仍被 SQLite 打开的文件；在同一个清理步骤中先关闭再删除。
+    await close?.();
+    await rm(root, { recursive: true, force: true });
+  });
   const path = join(root, "db.sqlite");
   const first = fixture({
     path,
@@ -220,13 +225,15 @@ test("notification failures and restart reuse exactly the same three fields with
       throw new Error("Lost confirmation");
     },
   });
+  close = first.close;
   first.engine.receive(message("a"));
   await first.step(200);
   const payload = first.notifications[0]!;
   assert.equal(first.calls.length, 1);
   await first.close();
+  close = undefined;
   const restarted = fixture({ path });
-  t.after(restarted.close);
+  close = restarted.close;
   await restarted.step(3200);
   assert.deepEqual(restarted.notifications, [payload]);
   assert.equal(restarted.calls.length, 0);
@@ -235,7 +242,11 @@ test("notification failures and restart reuse exactly the same three fields with
 
 test("unfinished batches, original context and receive cursor survive a database reopen", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "kairos-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let close: (() => Promise<void>) | undefined;
+  t.after(async () => {
+    await close?.();
+    await rm(root, { recursive: true, force: true });
+  });
   const path = join(root, "db.sqlite");
   const first = fixture({
     path,
@@ -243,12 +254,14 @@ test("unfinished batches, original context and receive cursor survive a database
       throw new Error("Provider offline");
     },
   });
+  close = first.close;
   first.engine.receive(message("a"), { source: "g", sequence: 42 });
   await first.step(200);
   const frozen = first.calls[0]!.snapshot;
   await first.close();
+  close = undefined;
   const second = fixture({ path, observe: async () => "wake" });
-  t.after(second.close);
+  close = second.close;
   second.engine.receive(message("new-background", "future", { background_only: true }));
   await second.step(3200);
   assert.deepEqual(second.calls[0]!.snapshot, frozen);

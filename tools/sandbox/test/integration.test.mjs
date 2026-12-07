@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { WebSocket } from "ws";
-import { configuration, launch, launchInProcess, listen, waitFor } from "./helpers.mjs";
+import { configuration, launch, launchInProcess, listen, onCleanup, waitFor } from "./helpers.mjs";
 
 test(
   "Sandbox uses the default token and rejects unauthenticated requests",
@@ -36,7 +36,14 @@ test(
     assert.equal(authorized.status, 403);
     assert.equal(await authorized.text(), "login not found");
     assert.ok(!runtime.output().includes("kairos-local-token"));
-    assert.equal(await runtime.stop(), 0, runtime.output());
+    // Windows 的外部 SIGTERM 是强制终止；进程内正常关闭由下方集成测试覆盖。
+    const code = await runtime.stop();
+    assert.deepEqual(
+      { code, signal: runtime.child.signalCode },
+      process.platform === "win32" ? { code: null, signal: "SIGTERM" } : { code: 0, signal: null },
+      runtime.output(),
+    );
+    if (process.platform !== "win32") assert.match(runtime.output(), /"event":"service.stopped"/);
   },
 );
 
@@ -84,7 +91,7 @@ test(
       } else response.writeHead(404).end();
     });
     const api = `http://127.0.0.1:${await listen(service)}`;
-    t.after(() => {
+    onCleanup(t, () => {
       service.closeAllConnections();
       return new Promise((resolve) => service.close(resolve));
     });
@@ -106,7 +113,7 @@ test(
     assert.equal(page.status, 200);
     await page.body.cancel();
     const socket = new WebSocket(`${origin.replace("http:", "ws:")}/status`);
-    t.after(() => socket.terminate());
+    onCleanup(t, () => socket.terminate());
     await once(socket, "open");
     const frames = [];
     socket.on("message", (raw) => frames.push(JSON.parse(String(raw))));
@@ -129,7 +136,7 @@ test(
       assert.equal(reply.body.error, undefined);
     }
     const db = new DatabaseSync(f.config.database);
-    t.after(() => db.close());
+    onCleanup(t, () => db.close());
     await send("[wake] 是普通文本，不应替代模型判断");
     await waitFor(() => runtime.output().includes('"action":"skip"'), runtime.output);
     assert.equal(requests.length, 1);

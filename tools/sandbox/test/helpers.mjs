@@ -9,12 +9,34 @@ import { setTimeout as delay } from "node:timers/promises";
 import { appDirectory } from "../../../src/config.ts";
 import { loadSandboxConfig } from "../config.mjs";
 
+const cleanups = new WeakMap();
+
+export function onCleanup(t, callback) {
+  if (!cleanups.has(t)) {
+    const callbacks = [];
+    cleanups.set(t, callbacks);
+    t.after(async () => {
+      const errors = [];
+      // 按资源创建的逆序释放，确保关闭服务和 SQLite 后才删除临时目录。
+      for (const dispose of callbacks.reverse()) {
+        try {
+          await dispose();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      if (errors.length) throw new AggregateError(errors, "Sandbox test cleanup failed");
+    });
+  }
+  cleanups.get(t).push(callback);
+}
+
 export function environment(t, values) {
   for (const [key, value] of Object.entries(values)) {
     const old = process.env[key];
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
-    t.after(() => {
+    onCleanup(t, () => {
       if (old === undefined) delete process.env[key];
       else process.env[key] = old;
     });
@@ -42,7 +64,7 @@ export async function unusedPort() {
 
 export async function configuration(t) {
   const directory = await mkdtemp(join(tmpdir(), "kairos-sandbox-test-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  onCleanup(t, () => rm(directory, { recursive: true, force: true }));
   const provider = {
     provider: "openai-compatible",
     model: "configured-observer",
@@ -91,7 +113,7 @@ export async function launchInProcess(t, fixture) {
   const runtime = await startSandbox(config, server, {
     log: (event, fields = {}) => (output += `${JSON.stringify({ event, ...fields })}\n`),
   });
-  t.after(() => runtime.stop());
+  onCleanup(t, () => runtime.stop());
   return { ...runtime, token: server.token, output: () => output };
 }
 
@@ -104,7 +126,7 @@ export function launch(t, path, env = {}) {
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
   child.stderr.on("data", (chunk) => (output += chunk));
-  const exited = once(child, "exit").then(([code]) => code);
+  const exited = once(child, "close").then(([code]) => code);
   async function stop() {
     if (child.exitCode !== null || child.signalCode !== null) return exited;
     child.kill("SIGTERM");
@@ -115,6 +137,6 @@ export function launch(t, path, env = {}) {
       clearTimeout(kill);
     }
   }
-  t.after(stop);
+  onCleanup(t, stop);
   return { child, exited, stop, output: () => output };
 }
