@@ -1,0 +1,27 @@
+{
+  "plugins": {
+    "http:base-http": {},
+    "server:base-server": {
+      "host": "${{ runtime.host }}",
+      "port": "${{ runtime.port }}",
+      "maxPort": "${{ runtime.port }}"
+    },
+    "server-satori:base-satori": {
+      "path": "${{ runtime.path }}",
+      "token": "${{ runtime.token }}"
+    },
+    "console:base-console": { "open": false },
+    "config:base-config": {},
+    "market:base-market": {
+      "search": { "endpoint": "https://registry.koishi.chat/index.json" }
+    },
+    "group:platforms": {
+      "$if": "!runtime.sandbox"
+    },
+    "group:simulation": {
+      "$if": "runtime.sandbox",
+      "database-memory:simulation-db": {},
+      "sandbox:simulation-adapter": {}
+    }
+  }
+}

@@ -36,14 +36,14 @@ test(
     assert.equal(authorized.status, 403);
     assert.equal(await authorized.text(), "login not found");
     assert.ok(!runtime.output().includes("kairos-local-token"));
-    // Windows 的外部 SIGTERM 是强制终止；进程内正常关闭由下方集成测试覆盖。
+    // 统一启动器通过 IPC 等待关闭，Windows 也能先释放数据库和端口。
     const code = await runtime.stop();
     assert.deepEqual(
       { code, signal: runtime.child.signalCode },
-      process.platform === "win32" ? { code: null, signal: "SIGTERM" } : { code: 0, signal: null },
+      { code: 0, signal: null },
       runtime.output(),
     );
-    if (process.platform !== "win32") assert.match(runtime.output(), /"event":"service.stopped"/);
+    assert.match(runtime.output(), /"event":"service.stopped"/);
   },
 );
 
@@ -57,7 +57,7 @@ test(
     const notifications = [];
     let action = "skip";
     let failModel = false;
-    // 只在自动化测试中提供可控 HTTP 响应；运行入口没有内置模型或回调接收方。
+    // 这里只在自动化测试中提供可控模型响应，并验证配置中的独立回调接收方。
     const service = createServer(async (request, response) => {
       let body = "";
       for await (const chunk of request) body += chunk;

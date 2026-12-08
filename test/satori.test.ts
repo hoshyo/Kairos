@@ -52,6 +52,13 @@ test("Satori parsing preserves real mentions, quote identity and attachments wit
   );
   assert.deepEqual(falseMention.mentions, []);
   assert.equal(falseMention.reply_to?.sender_id, undefined);
+  const misleadingName = normalizeEvent(
+    event(3, '@bot <at id="another-account" name="bot"/>'),
+    "gateway",
+  );
+  assert.equal(misleadingName.bot_id, "robot");
+  assert.deepEqual(misleadingName.mentions, ["another-account"]);
+  assert.ok(!misleadingName.mentions.includes(misleadingName.bot_id));
 });
 
 test("conversation routing separates sources, accounts and channels; login.sn is never an identity", () => {

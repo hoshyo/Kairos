@@ -3,6 +3,37 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { Universal, h } = require("koishi");
 
+export function expandSandboxMentions(content, botId) {
+  if (!content.includes("@bot")) return content;
+  function expand(elements) {
+    return elements.flatMap((element) => {
+      if (element.type === "text") {
+        const text = String(element.attrs.content ?? "");
+        const fragments = [];
+        let offset = 0;
+        // 中文可直接接在 @bot 两侧；邮箱和 @bot123 等其他名字不算提及。
+        for (const match of text.matchAll(/(?<![\w@])@bot(?![\w@]|[.-]\w)/g)) {
+          fragments.push(
+            h.text(text.slice(offset, match.index)),
+            h("at", { id: botId, name: "bot" }),
+          );
+          offset = match.index + match[0].length;
+        }
+        fragments.push(h.text(text.slice(offset)));
+        return fragments;
+      }
+      // 引用和转发里的 @ 属于原消息；属性和已有提及也不能当作新输入处理。
+      if (
+        !["quote", "message", "at", "img", "image", "audio", "video", "file"].includes(element.type)
+      ) {
+        element.children = expand(element.children);
+      }
+      return [element];
+    });
+  }
+  return expand(h.parse(content)).join("");
+}
+
 export function preserveSandboxQuotes(app) {
   const listener = app.console.listeners["sandbox/send-message"];
   const original = listener.callback;
@@ -14,9 +45,17 @@ export function preserveSandboxQuotes(app) {
   };
 }
 
-export function forwardSandboxReplies(app) {
+export function configureSandboxBots(app) {
   app.on("bot-added", (bot) => {
     if (bot.adapterName !== "sandbox") return;
+    const dispatch = bot.dispatch;
+    bot.dispatch = function (session) {
+      if (session.type === "message" && session.userId !== this.selfId) {
+        const content = expandSandboxMentions(session.content, this.selfId);
+        if (content !== session.content) session.content = content;
+      }
+      return dispatch.call(this, session);
+    };
     const original = bot.createMessage;
     bot.createMessage = async function (channel, ...args) {
       const messages = await original.call(this, channel, ...args);

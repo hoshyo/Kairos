@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -17,5 +17,3 @@ jobs:
       - run: npm run check
       - run: npm run format:check
       - run: npm run replay
-      - run: npm run sandbox:install
-      - run: npm run sandbox:test

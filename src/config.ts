@@ -32,7 +32,7 @@ export const tuningSchema = z
     summaryTokens: positive.default(400),
     recentMessages: positive.default(12),
     backgroundSummaryMs: positive.default(20_000),
-    observationTimeoutMs: positive.default(2000),
+    observationTimeoutMs: positive.default(10_000),
     summaryTimeoutMs: positive.default(15_000),
     retryMs: positive.default(3000),
     retryMaxMs: positive.default(60_000),

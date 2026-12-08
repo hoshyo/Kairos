@@ -2,6 +2,9 @@ node_modules/
 dist/
 .env
 kairos.config.json
+koishi.config.json
+koishi.config.json.tmp
+.env.local
 data/
 *.sqlite*
 coverage/
